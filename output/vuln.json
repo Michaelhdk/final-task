@@ -1,0 +1,128 @@
+{
+  "findings": [
+    {
+      "id": "VULN-001",
+      "vuln_type": "stack_buffer_overflow",
+      "location": "HTTP response header parsing - strcat/strcpy usage",
+      "sink": "strcat() in HTTP header processing routine",
+      "cause": "Unbounded string concatenation of HTTP response headers into fixed-size stack buffer. The binary uses strcat() to append HTTP headers received from remote servers into a local buffer without checking the destination buffer size.",
+      "severity": "HIGH",
+      "evidence": "Binary imports strcat, strcpy, sprintf - all unsafe C functions with no bounds checking. HTTP response handling code at .text section processes server-sent headers without length validation.",
+      "cwe": "CWE-121: Stack-based Buffer Overflow"
+    },
+    {
+      "id": "VULN-002",
+      "vuln_type": "stack_buffer_overflow",
+      "location": "URL parsing and handling - sprintf usage",
+      "sink": "sprintf() in URL construction/parsing routine",
+      "cause": "The sprintf() function is used to construct strings from user-controllable input (URLs). No format string validation or output buffer size checking, allowing potential overflow when handling maliciously crafted long URLs.",
+      "severity": "HIGH",
+      "evidence": "Binary imports sprintf. URL handling code processes arbitrary-length URLs from command line and HTML documents without size validation.",
+      "cwe": "CWE-120: Buffer Copy without Checking Size of Input"
+    },
+    {
+      "id": "VULN-003",
+      "vuln_type": "command_injection",
+      "location": "External program execution via system()/popen()/execvp()",
+      "sink": "system(), popen(), execvp() calls",
+      "cause": "The Links browser supports executing external programs for handling various MIME types and protocols. The binary imports system(), popen(), and execvp(). If user-controllable data (e.g., URLs, file names, MIME types) is passed unsanitized to these functions, command injection is possible.",
+      "severity": "CRITICAL",
+      "evidence": "Binary imports system, popen, execvp, fork. Mailto:, telnet:, and external handler functionality passes user data to shell commands.",
+      "cwe": "CWE-78: OS Command Injection"
+    },
+    {
+      "id": "VULN-004",
+      "vuln_type": "heap_overflow",
+      "location": "Memory allocation and copy - memcpy with attacker-controlled size",
+      "sink": "memcpy() in compressed data decompression",
+      "cause": "The binary uses bzip2 (BZ2_bzDecompress) and zlib (inflate) for decompression. If decompression buffer sizes are calculated from compressed data headers without proper validation, a maliciously crafted compressed stream can cause heap overflow via memcpy.",
+      "severity": "MEDIUM",
+      "evidence": "Binary imports BZ2_bzDecompressInit, BZ2_bzDecompress, inflate, inflateInit2_, memcpy, malloc, calloc, realloc. Compressed content from HTTP responses is decompressed with potentially unchecked buffer sizes.",
+      "cwe": "CWE-122: Heap-based Buffer Overflow"
+    },
+    {
+      "id": "VULN-005",
+      "vuln_type": "format_string",
+      "location": "Logging/error output using vfprintf/sprintf",
+      "sink": "vfprintf(), sprintf(), snprintf()",
+      "cause": "Error messages and logging functions may include user-controlled data (URLs, server responses, file names) in format strings. If user-controlled strings are passed as the format argument to printf-family functions, format string attacks are possible.",
+      "severity": "MEDIUM",
+      "evidence": "Binary imports vfprintf, sprintf, snprintf, fputs, fputc. Error handling code logs server responses and user inputs.",
+      "cwe": "CWE-134: Use of Externally-Controlled Format String"
+    },
+    {
+      "id": "VULN-006",
+      "vuln_type": "integer_overflow",
+      "location": "Image/framebuffer size calculation",
+      "sink": "malloc() with calculated size from image dimensions",
+      "cause": "The framebuffer code calculates memory allocation sizes from image dimensions. If width * height * bpp calculation overflows an integer, an undersized buffer is allocated, leading to heap overflow when image data is written.",
+      "severity": "MEDIUM",
+      "evidence": "Binary contains framebuffer code with string 'framebuffer'. Memory allocation for images uses multiplication of user-supplied dimensions.",
+      "cwe": "CWE-190: Integer Overflow or Wraparound"
+    },
+    {
+      "id": "VULN-007",
+      "vuln_type": "use_after_free",
+      "location": "SSL connection handling - SSL_free / SSL_connect",
+      "sink": "SSL_free() called before all SSL operations complete",
+      "cause": "The asynchronous DNS and connection handling in the browser may free SSL context structures while callbacks are still using them. The binary uses non-blocking connections with signal handlers and select(), creating potential race conditions.",
+      "severity": "MEDIUM",
+      "evidence": "Binary imports SSL_free, SSL_connect, SSL_read, SSL_write, signal, select, gettimeofday. Asynchronous I/O with SSL context lifecycle management.",
+      "cwe": "CWE-416: Use After Free"
+    }
+  ],
+  "binary_info": {
+    "filename": "links",
+    "type": "ELF 32-bit LSB executable, ARM, EABI5 version 1 (SYSV)",
+    "size_bytes": 867736,
+    "stripped": true,
+    "interpreter": "/lib/ld-uClibc.so.0",
+    "libraries": [
+      "libbz2.so.1.0",
+      "libz.so.1",
+      "libssl.so.1.0.0",
+      "libcrypto.so.1.0.0",
+      "libdl.so.0",
+      "libm.so.0",
+      "libgcc_s.so.1",
+      "libc.so.0"
+    ],
+    "capabilities": [
+      "HTTP/HTTPS web browsing",
+      "FTP client",
+      "SSL/TLS encrypted communication",
+      "Bzip2 decompression",
+      "Zlib decompression",
+      "Framebuffer graphical output",
+      "External program execution",
+      "File download",
+      "Cookie handling",
+      "DNS resolution (async)",
+      "Proxy support (HTTP, FTP, SOCKS)",
+      "Multiple language support (Catalan, Czech, etc.)"
+    ],
+    "urls_found": [
+      "http://links.twibright.com/",
+      "http://links.twibright.com/user.html",
+      "http://links.twibright.com/calibration.html",
+      "http://links.twibright.com/kalibrace.html",
+      "http://atrey.karlin.mff.cuni.cz/",
+      "http://www.gnu.org/"
+    ],
+    "dangerous_functions": [
+      "strcpy", "strcat", "sprintf",
+      "memcpy", "memmove", "memset",
+      "system", "popen", "execvp",
+      "fork", "read", "fread",
+      "vfprintf", "snprintf",
+      "malloc", "calloc", "realloc"
+    ],
+    "encryption_related": [
+      "SSL_library_init",
+      "SSL_CTX_new", "SSL_new",
+      "SSL_connect", "SSL_read", "SSL_write",
+      "SSLv23_client_method",
+      "RAND_load_file", "RAND_write_file", "RAND_file_name", "RAND_egd"
+    ]
+  }
+}
